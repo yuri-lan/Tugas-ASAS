@@ -41,7 +41,7 @@ if (!isset($_SESSION['admin'])) {
         /* ACCORDION */
         details { border-bottom: 1px solid #f1f8e9; transition: all 0.3s; }
         details:last-child { border-bottom: none; }
-        summary { display: grid; grid-template-columns: 1fr 2.5fr 1.5fr 1fr 2fr 40px; align-items: center; padding: 18px 20px; cursor: pointer; list-style: none; transition: background 0.2s; font-size: 14px; }
+        summary { display: grid; grid-template-columns: 1fr 2.5fr 1.5fr 1fr 2fr 100px 40px; align-items: center; padding: 18px 20px; cursor: pointer; list-style: none; transition: background 0.2s; font-size: 14px; }
         summary::-webkit-details-marker { display: none; }
         summary:hover { background: #fafdfa; }
         .arrow-icon { text-align: center; transition: transform 0.3s ease; color: var(--primary); font-size: 18px; }
@@ -60,9 +60,12 @@ if (!isset($_SESSION['admin'])) {
         .badge-dipinjam { background: #fff3e0; color: #f57c00; }
         .badge-rusak { background: #ffebee; color: #d32f2f; }
         
-        /* TOMBOL EDIT UNIT */
+        /* TOMBOL EDIT */
         .btn-edit-unit { background: #fff3e0; color: #f57c00; border: 1px solid #ffe0b2; padding: 6px 12px; border-radius: 6px; text-decoration: none; font-size: 12px; font-weight: 600; transition: 0.2s; display: inline-block; }
         .btn-edit-unit:hover { background: #ffe0b2; }
+
+        .btn-edit-induk { background: #e3f2fd; color: #1976d2; border: 1px solid #bbdefb; padding: 6px 12px; border-radius: 6px; text-decoration: none; font-size: 12px; font-weight: 600; transition: 0.2s; display: inline-block; text-align: center; }
+        .btn-edit-induk:hover { background: #bbdefb; }
 
         .empty-state { padding: 40px; text-align: center; color: var(--text-light); font-style: italic; }
     </style>
@@ -76,9 +79,13 @@ if (!isset($_SESSION['admin'])) {
         <a href="alat.php" class="<?= basename($_SERVER['PHP_SELF']) == 'alat.php' ? 'active' : '' ?>">Data Alat</a>
         <a href="user.php" class="<?= basename($_SERVER['PHP_SELF']) == 'user.php' ? 'active' : '' ?>">Data User</a>
         <a href="peminjaman.php" class="<?= basename($_SERVER['PHP_SELF']) == 'peminjaman.php' ? 'active' : '' ?>">Pinjam Alat (Scan)</a>
+        <a href="pengembalian.php" class="<?= basename($_SERVER['PHP_SELF']) == 'pengembalian.php' ? 'active' : '' ?>">Pengembalian & Denda</a>
+        <a href="laporan.php" class="<?= basename($_SERVER['PHP_SELF']) == 'laporan.php' ? 'active' : '' ?>">Cetak Laporan</a>
+        <a href="backup.php" class="<?= basename($_SERVER['PHP_SELF']) == 'backup.php' ? 'active' : '' ?>">Backup Database</a>
         <a href="tambah_alat.php" class="<?= basename($_SERVER['PHP_SELF']) == 'tambah_alat.php' ? 'active' : '' ?>">Tambah Alat</a>
         <a href="tambah_user.php" class="<?= basename($_SERVER['PHP_SELF']) == 'tambah_user.php' ? 'active' : '' ?>">Tambah User</a>
         <a href="cetak_barcode.php" class="<?= basename($_SERVER['PHP_SELF']) == 'cetak_barcode.php' ? 'active' : '' ?>">Cetak Barcode</a>
+        <a href="restore.php" class="<?= basename($_SERVER['PHP_SELF']) == 'restore.php' ? 'active' : '' ?>">Restore Database</a>
     </div>
     <div class="user-panel">
         <div class="user-name">Login sebagai,<br><b><?= $_SESSION['admin']; ?></b></div>
@@ -93,14 +100,19 @@ if (!isset($_SESSION['admin'])) {
         <div style="background: #e8f5e9; color: #388e3c; padding: 15px; border-radius: 8px; margin-bottom: 20px; font-weight: 600;">Kondisi unit fisik berhasil diperbarui!</div>
     <?php endif; ?>
 
+    <?php if (isset($_GET['msg']) && $_GET['msg'] == 'edit_induk_sukses'): ?>
+        <div style="background: #e8f5e9; color: #388e3c; padding: 15px; border-radius: 8px; margin-bottom: 20px; font-weight: 600;">Data induk alat berhasil diperbarui!</div>
+    <?php endif; ?>
+
     <div class="table-container">
         <!-- Header Tabel Ringkasan -->
-        <div style="display: grid; grid-template-columns: 1fr 2.5fr 1.5fr 1fr 2fr 40px; padding: 18px 20px; background: #f1f8e9; font-weight: 600; font-size: 13px; color: #558b2f; text-transform: uppercase; letter-spacing: 0.5px;">
+        <div style="display: grid; grid-template-columns: 1fr 2.5fr 1.5fr 1fr 2fr 100px 40px; padding: 18px 20px; background: #f1f8e9; font-weight: 600; font-size: 13px; color: #558b2f; text-transform: uppercase; letter-spacing: 0.5px;">
             <div>Awalan</div>
             <div>Nama Alat</div>
             <div>Kategori</div>
             <div>Kondisi Default</div>
             <div>Status</div>
+            <div style="text-align: center;">Aksi Induk</div>
             <div style="text-align: center;">Detail</div>
         </div>
 
@@ -110,7 +122,7 @@ if (!isset($_SESSION['admin'])) {
                          SUM(CASE WHEN u.status = 'tersedia' THEN 1 ELSE 0 END) AS tersedia,
                          SUM(CASE WHEN u.status = 'dipinjam' THEN 1 ELSE 0 END) AS dipinjam,
                          SUM(CASE WHEN u.status = 'rusak' THEN 1 ELSE 0 END) AS rusak,
-                         MIN(u.barcode) AS barcode_awal
+                         MIN(u.kode_unit) AS kode_awal
                   FROM alat a
                   JOIN kategori k ON a.id_kategori = k.id_kategori
                   LEFT JOIN unit_alat u ON a.id_alat = u.id_alat
@@ -121,8 +133,8 @@ if (!isset($_SESSION['admin'])) {
 
         if (mysqli_num_rows($result) > 0) {
             while ($row = mysqli_fetch_assoc($result)) {
-                $barcode_awal = $row['barcode_awal'];
-                $prefix = $barcode_awal ? strtoupper(substr($barcode_awal, 0, 3)) : '???';
+                $kode_awal = $row['kode_awal'];
+                $prefix = $kode_awal ? strtoupper(substr($kode_awal, 0, 3)) : '???';
                 
                 $status_text = $row['tersedia'] . " Tersedia";
                 if ($row['dipinjam'] > 0) $status_text .= ", " . $row['dipinjam'] . " Dipinjam";
@@ -135,28 +147,30 @@ if (!isset($_SESSION['admin'])) {
                 echo "<div>" . $row['nama_kategori'] . "</div>";
                 echo "<div>" . ucfirst($row['kondisi']) . "</div>";
                 echo "<div><span style='color: #388e3c; font-weight: 600;'>" . $status_text . "</span> <span style='font-size:12px; color:#888;'>(Total: ".$row['total_unit']." Unit)</span></div>";
+                // TOMBOL EDIT INDUK DI BARIS UTAMA
+                echo "<div style='text-align: center;'><a href='edit_alat_induk.php?id=" . $row['id_alat'] . "' class='btn-edit-induk' onclick='event.stopPropagation();'>Edit Induk</a></div>";
                 echo "<div class='arrow-icon'>▼</div>";
                 echo "</summary>";
 
                 // Isi Detail (Tabel Unit)
                 echo "<div class='detail-content'>";
                 echo "<table class='detail-table'>";
-                echo "<thead><tr><th>Barcode Unit</th><th>Status</th><th>Kondisi Spesifik</th><th style='text-align:center;'>Aksi</th></tr></thead>";
+                echo "<thead><tr><th>Barcode Unit</th><th>Status</th><th>Kondisi Spesifik</th><th style='text-align:center;'>Aksi Unit</th></tr></thead>";
                 echo "<tbody>";
                 
                 $id_alat = $row['id_alat'];
-                $query_unit = "SELECT id_unit, barcode, status, kondisi FROM unit_alat WHERE id_alat = $id_alat ORDER BY barcode ASC";
+                $query_unit = "SELECT id_unit, kode_unit, status, kondisi FROM unit_alat WHERE id_alat = $id_alat ORDER BY kode_unit ASC";
                 $res_unit = mysqli_query($koneksi, $query_unit);
                 
                 if (mysqli_num_rows($res_unit) > 0) {
                     while ($unit = mysqli_fetch_assoc($res_unit)) {
                         $status_unit = strtolower($unit['status']);
                         echo "<tr>";
-                        echo "<td><code style='color:#2f4f4f; font-weight:bold;'>" . $unit['barcode'] . "</code></td>";
+                        echo "<td><code style='color:#2f4f4f; font-weight:bold;'>" . $unit['kode_unit'] . "</code></td>";
                         echo "<td><span class='badge badge-{$status_unit}'>" . ucfirst($status_unit) . "</span></td>";
                         echo "<td>" . ucfirst($unit['kondisi']) . "</td>";
                         // TOMBOL EDIT PER UNIT
-                        echo "<td style='text-align:center;'><a href='edit_unit.php?id=" . $unit['id_unit'] . "' class='btn-edit-unit'>Edit</a></td>";
+                        echo "<td style='text-align:center;'><a href='edit_unit.php?id=" . $unit['id_unit'] . "' class='btn-edit-unit'>Edit Unit</a></td>";
                         echo "</tr>";
                     }
                 } else {

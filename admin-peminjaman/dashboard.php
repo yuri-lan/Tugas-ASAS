@@ -6,6 +6,16 @@ if (!isset($_SESSION['admin'])) {
     header("Location: login.php");
     exit;
 }
+
+// Ambil data statistik untuk kartu ringkasan
+$q_menunggu = mysqli_query($koneksi, "SELECT COUNT(*) AS total FROM peminjaman WHERE status='menunggu'");
+$d_menunggu = mysqli_fetch_assoc($q_menunggu);
+
+$q_dipinjam = mysqli_query($koneksi, "SELECT COUNT(*) AS total FROM peminjaman WHERE status='disetujui'");
+$d_dipinjam = mysqli_fetch_assoc($q_dipinjam);
+
+$q_alat = mysqli_query($koneksi, "SELECT COUNT(*) AS total FROM unit_alat WHERE status='tersedia'");
+$d_alat = mysqli_fetch_assoc($q_alat);
 ?>
 
 <!DOCTYPE html>
@@ -47,6 +57,13 @@ if (!isset($_SESSION['admin'])) {
         .main-content { margin-left: 260px; flex: 1; padding: 40px; width: calc(100% - 260px); }
         .page-title { font-family: 'Playfair Display', serif; font-weight: 700; margin-bottom: 25px; color: var(--text-dark); font-size: 28px; }
         
+        /* STATS CARDS */
+        .stats-container { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin-bottom: 30px; }
+        .stat-card { background: var(--white); padding: 25px; border-radius: 16px; box-shadow: 0 8px 30px rgba(0,0,0,0.04); border: 1px solid #e8f5e9; display: flex; flex-direction: column; gap: 8px; transition: transform 0.3s; }
+        .stat-card:hover { transform: translateY(-3px); }
+        .stat-card h3 { font-size: 14px; color: var(--text-light); font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; }
+        .stat-number { font-family: 'Playfair Display', serif; font-size: 32px; font-weight: 700; color: var(--text-dark); }
+
         .table-container { background: var(--white); border-radius: 16px; box-shadow: 0 8px 30px rgba(0,0,0,0.04); overflow: hidden; border: 1px solid #e8f5e9; }
         table { width: 100%; border-collapse: collapse; text-align: left; }
         thead { background: #f1f8e9; }
@@ -66,6 +83,8 @@ if (!isset($_SESSION['admin'])) {
         .btn-setujui:hover { background: #4caf50; }
         .btn-tolak { background: #ef5350; }
         .btn-tolak:hover { background: #e53935; }
+        .btn-struk { background: #1976d2; }
+        .btn-struk:hover { background: #1565c0; }
         
         .toast { position: fixed; top: 20px; right: 20px; padding: 15px 25px; border-radius: 8px; color: white; font-size: 14px; font-weight: 600; box-shadow: 0 4px 12px rgba(0,0,0,0.15); z-index: 9999; animation: slideIn 0.3s ease-out; }
         .toast-success { background: #66bb6a; }
@@ -83,9 +102,13 @@ if (!isset($_SESSION['admin'])) {
         <a href="alat.php" class="<?= basename($_SERVER['PHP_SELF']) == 'alat.php' ? 'active' : '' ?>">Data Alat</a>
         <a href="user.php" class="<?= basename($_SERVER['PHP_SELF']) == 'user.php' ? 'active' : '' ?>">Data User</a>
         <a href="peminjaman.php" class="<?= basename($_SERVER['PHP_SELF']) == 'peminjaman.php' ? 'active' : '' ?>">Pinjam Alat (Scan)</a>
+        <a href="pengembalian.php" class="<?= basename($_SERVER['PHP_SELF']) == 'pengembalian.php' ? 'active' : '' ?>">Pengembalian & Denda</a>
+        <a href="laporan.php" class="<?= basename($_SERVER['PHP_SELF']) == 'laporan.php' ? 'active' : '' ?>">Cetak Laporan</a>
+        <a href="backup.php" class="<?= basename($_SERVER['PHP_SELF']) == 'backup.php' ? 'active' : '' ?>">Backup Database</a>
         <a href="tambah_alat.php" class="<?= basename($_SERVER['PHP_SELF']) == 'tambah_alat.php' ? 'active' : '' ?>">Tambah Alat</a>
         <a href="tambah_user.php" class="<?= basename($_SERVER['PHP_SELF']) == 'tambah_user.php' ? 'active' : '' ?>">Tambah User</a>
         <a href="cetak_barcode.php" class="<?= basename($_SERVER['PHP_SELF']) == 'cetak_barcode.php' ? 'active' : '' ?>">Cetak Barcode</a>
+        <a href="restore.php" class="<?= basename($_SERVER['PHP_SELF']) == 'restore.php' ? 'active' : '' ?>">Restore Database</a>
     </div>
     <div class="user-panel">
         <div class="user-name">Login sebagai,<br><b><?= $_SESSION['admin']; ?></b></div>
@@ -106,7 +129,23 @@ if (!isset($_SESSION['admin'])) {
         <?php endif; ?>
     <?php endif; ?>
 
-    <h2 class="page-title">Daftar Peminjaman Alat</h2>
+    <h2 class="page-title">Dashboard Admin</h2>
+
+    <!-- KARTU STATISTIK RINGKASAN -->
+    <div class="stats-container">
+        <div class="stat-card">
+            <h3>Menunggu Verifikasi</h3>
+            <p class="stat-number" style="color: #f57c00;"><?= $d_menunggu['total']; ?></p>
+        </div>
+        <div class="stat-card">
+            <h3>Sedang Dipinjam</h3>
+            <p class="stat-number" style="color: #1976d2;"><?= $d_dipinjam['total']; ?></p>
+        </div>
+        <div class="stat-card">
+            <h3>Unit Alat Tersedia</h3>
+            <p class="stat-number" style="color: #388e3c;"><?= $d_alat['total']; ?></p>
+        </div>
+    </div>
     
     <div class="table-container">
         <table>
@@ -142,9 +181,10 @@ if (!isset($_SESSION['admin'])) {
                         
                         echo "<td>";
                         if ($status == 'menunggu') {
-                            // HAPUS onclick bawaan, ganti jadi manggil fungsi JS konfirmasiAksi
                             echo "<button onclick=\"konfirmasiAksi('setujui', " . $row['id_peminjaman'] . ")\" class='btn btn-setujui'>Setujui</button>";
                             echo "<button onclick=\"konfirmasiAksi('tolak', " . $row['id_peminjaman'] . ")\" class='btn btn-tolak'>Tolak</button>";
+                        } else if ($status == 'disetujui') {
+                            echo "<a href='cetak_nota.php?id=" . $row['id_peminjaman'] . "' target='_blank' class='btn btn-struk'>Cetak Struk</a>";
                         } else {
                             echo "<span style='color:#b0bec5; font-size:12px;'>Selesai</span>";
                         }
@@ -182,7 +222,6 @@ if (!isset($_SESSION['admin'])) {
             }
         }).then((result) => {
             if (result.isConfirmed) {
-                // Kalau klik Ya, lempar ke proses_admin.php
                 window.location.href = 'proses_admin.php?aksi=' + aksi + '&id=' + id_peminjaman;
             }
         });

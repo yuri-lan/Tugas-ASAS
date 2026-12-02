@@ -76,9 +76,13 @@ if (!isset($_SESSION['admin'])) {
         <a href="alat.php" class="<?= basename($_SERVER['PHP_SELF']) == 'alat.php' ? 'active' : '' ?>">Data Alat</a>
         <a href="user.php" class="<?= basename($_SERVER['PHP_SELF']) == 'user.php' ? 'active' : '' ?>">Data User</a>
         <a href="peminjaman.php" class="<?= basename($_SERVER['PHP_SELF']) == 'peminjaman.php' ? 'active' : '' ?>">Pinjam Alat (Scan)</a>
+        <a href="pengembalian.php" class="<?= basename($_SERVER['PHP_SELF']) == 'pengembalian.php' ? 'active' : '' ?>">Pengembalian & Denda</a>
+        <a href="laporan.php" class="<?= basename($_SERVER['PHP_SELF']) == 'laporan.php' ? 'active' : '' ?>">Cetak Laporan</a>
+        <a href="backup.php" class="<?= basename($_SERVER['PHP_SELF']) == 'backup.php' ? 'active' : '' ?>">Backup Database</a>
         <a href="tambah_alat.php" class="<?= basename($_SERVER['PHP_SELF']) == 'tambah_alat.php' ? 'active' : '' ?>">Tambah Alat</a>
         <a href="tambah_user.php" class="<?= basename($_SERVER['PHP_SELF']) == 'tambah_user.php' ? 'active' : '' ?>">Tambah User</a>
         <a href="cetak_barcode.php" class="<?= basename($_SERVER['PHP_SELF']) == 'cetak_barcode.php' ? 'active' : '' ?>">Cetak Barcode</a>
+        <a href="restore.php" class="<?= basename($_SERVER['PHP_SELF']) == 'restore.php' ? 'active' : '' ?>">Restore Database</a>
     </div>
     <div class="user-panel">
         <div class="user-name">Login sebagai,<br><b><?= $_SESSION['admin']; ?></b></div>
@@ -114,8 +118,8 @@ if (!isset($_SESSION['admin'])) {
 
     <div class="barcode-grid" id="grid_container">
         <?php
-        // NGAMBIL DARI UNIT_ALAT (BIKAN PER-UNIT FISIK)
-        $query = "SELECT u.barcode, u.kode_unit, a.nama_alat, k.nama_kategori 
+        // DIPERBAIKI: Mengambil langsung dari u.kode_unit
+        $query = "SELECT u.kode_unit, a.nama_alat, k.nama_kategori 
                   FROM unit_alat u 
                   JOIN alat a ON u.id_alat = a.id_alat 
                   JOIN kategori k ON a.id_kategori = k.id_kategori 
@@ -123,8 +127,8 @@ if (!isset($_SESSION['admin'])) {
         $result = mysqli_query($koneksi, $query);
 
         while ($row = mysqli_fetch_assoc($result)) {
-            $barcode_value = $row['barcode'];
-            $svg_id = "barcode_" . $row['kode_unit']; 
+            $barcode_value = $row['kode_unit'];
+            $svg_id = "barcode_" . preg_replace('/[^a-zA-Z0-9]/', '_', $row['kode_unit']); 
             
             echo "<label class='barcode-card' data-kategori='" . $row['nama_kategori'] . "' onclick='toggleCard(this)'>";
             echo "<input type='checkbox' class='checkbox-print' onchange='updateCard(this)'>";
@@ -203,7 +207,7 @@ if (!isset($_SESSION['admin'])) {
         if (adaYangDipilih) {
             window.print();
         } else {
-            alert("Pilih minimal satu label barcode dulu ya Beb!");
+            alert("Pilih minimal satu label barcode dulu ya!");
         }
     }
 </script>

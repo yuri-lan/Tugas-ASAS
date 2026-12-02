@@ -9,17 +9,48 @@ if (!isset($_SESSION['admin'])) {
 
 if (isset($_POST['simpan'])) {
     $id_kategori = $_POST['id_kategori'];
-    $kode_alat   = $_POST['kode_alat'];
+    $kode_alat   = trim($_POST['kode_alat']);
     $nama_alat   = $_POST['nama_alat'];
-    $stok        = $_POST['stok'];
+    $stok        = (int) $_POST['stok'];
     $kondisi     = $_POST['kondisi'];
 
+    // Jika kode alat dikosongkan, buat otomatis dari 3 huruf nama alat
+    if (empty($kode_alat)) {
+        $bersih_nama = preg_replace('/[^a-zA-Z]/', '', $nama_alat);
+        $kode_alat   = strtoupper(substr($bersih_nama, 0, 3));
+        if (empty($kode_alat)) {
+            $kode_alat = 'ALT';
+        }
+    } else {
+        $kode_alat = strtoupper($kode_alat);
+    }
+
+    // 1. Simpan ke tabel alat dengan kode_alat tersendiri
     $query = "INSERT INTO alat (id_kategori, kode_alat, nama_alat, stok, kondisi) 
               VALUES ('$id_kategori', '$kode_alat', '$nama_alat', '$stok', '$kondisi')";
     
     if (mysqli_query($koneksi, $query)) {
-        header("Location: alat.php?msg=ditambah");
-        exit;
+        $id_alat_baru = mysqli_insert_id($koneksi);
+
+        // 2. Loop insert unit alat sejumlah stok (Hasil: MIN-001, MIN-002, dst)
+        $sukses_unit = true;
+        for ($i = 1; $i <= $stok; $i++) {
+            $kode_unit = $kode_alat . '-' . str_pad($i, 3, '0', STR_PAD_LEFT);
+            
+            $query_unit = "INSERT INTO unit_alat (id_alat, kode_unit, barcode, status, kondisi) 
+                           VALUES ('$id_alat_baru', '$kode_unit', '$kode_unit', 'tersedia', '$kondisi')";
+            
+            if (!mysqli_query($koneksi, $query_unit)) {
+                $sukses_unit = false;
+                $error = "Gagal di unit: " . mysqli_error($koneksi);
+                break;
+            }
+        }
+
+        if ($sukses_unit) {
+            header("Location: alat.php?msg=ditambah");
+            exit;
+        }
     } else {
         $error = mysqli_error($koneksi);
     }
@@ -32,7 +63,6 @@ if (isset($_POST['simpan'])) {
     <meta charset="UTF-8">
     <title>Tambah Alat - Admin Panel</title>
     <link href="https://fonts.googleapis.com/css2?family=Lora:wght@400;500;600&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
-    <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
     <style>
         :root { --bg-color: #f4f9f4; --primary: #81c784; --text-dark: #2f4f4f; --text-light: #6b8e8e; --white: #ffffff; --sidebar-bg: #ffffff; }
         * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -73,13 +103,6 @@ if (isset($_POST['simpan'])) {
         .form-group input, .form-group select { width: 100%; padding: 12px 15px; border: 1px solid #c8e6c9; border-radius: 8px; font-family: 'Lora', serif; font-size: 14px; outline: none; transition: 0.3s; font-weight: 500;}
         .form-group input:focus, .form-group select:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(129, 199, 132, 0.2); }
         
-        .input-with-scan { display: flex; gap: 10px; }
-        .input-with-scan input { flex: 1; }
-        .btn-scan-mini { background: #e3f2fd; color: #1976d2; border: 1px solid #bbdefb; padding: 0 20px; border-radius: 8px; cursor: pointer; font-weight: 600; font-family: 'Lora', serif; transition: 0.2s; display: flex; align-items: center; gap: 5px; }
-        .btn-scan-mini:hover { background: #bbdefb; }
-        
-        #reader { width: 100%; max-width: 400px; margin-top: 15px; border-radius: 12px; overflow: hidden; border: 2px solid var(--primary); display: none; }
-
         .btn { padding: 12px 24px; border: none; border-radius: 8px; font-family: 'Lora', serif; font-weight: 600; cursor: pointer; transition: 0.3s; font-size: 14px; }
         .btn-simpan { background: var(--primary); color: white; }
         .btn-simpan:hover { background: #66bb6a; transform: translateY(-2px); box-shadow: 0 4px 10px rgba(102, 187, 106, 0.3); }
@@ -87,6 +110,7 @@ if (isset($_POST['simpan'])) {
         .btn-batal:hover { background: #ffcdd2; }
 
         .alert { background: #ffebee; color: #d32f2f; padding: 15px; border-radius: 8px; margin-bottom: 20px; font-size: 14px; font-weight: 500;}
+        .info-text { font-size: 12px; color: var(--text-light); margin-top: 5px; }
     </style>
 </head>
 <body>
@@ -94,13 +118,17 @@ if (isset($_POST['simpan'])) {
 <div class="sidebar">
     <div class="brand">Sistem<br>Peminjaman</div>
     <div class="menu">
-        <a href="dashboard.php">Daftar Peminjaman</a>
-        <a href="alat.php">Data Alat</a>
-        <a href="user.php">Data User</a>
-        <a href="peminjaman.php">Pinjam Alat (Scan)</a>
-        <a href="tambah_alat.php" class="active">Tambah Alat</a>
-        <a href="tambah_user.php">Tambah User</a>
-        <a href="cetak_barcode.php">Cetak Barcode</a>
+        <a href="dashboard.php" class="<?= basename($_SERVER['PHP_SELF']) == 'dashboard.php' ? 'active' : '' ?>">Daftar Peminjaman</a>
+        <a href="alat.php" class="<?= basename($_SERVER['PHP_SELF']) == 'alat.php' ? 'active' : '' ?>">Data Alat</a>
+        <a href="user.php" class="<?= basename($_SERVER['PHP_SELF']) == 'user.php' ? 'active' : '' ?>">Data User</a>
+        <a href="peminjaman.php" class="<?= basename($_SERVER['PHP_SELF']) == 'peminjaman.php' ? 'active' : '' ?>">Pinjam Alat (Scan)</a>
+        <a href="pengembalian.php" class="<?= basename($_SERVER['PHP_SELF']) == 'pengembalian.php' ? 'active' : '' ?>">Pengembalian & Denda</a>
+        <a href="laporan.php" class="<?= basename($_SERVER['PHP_SELF']) == 'laporan.php' ? 'active' : '' ?>">Cetak Laporan</a>
+        <a href="backup.php" class="<?= basename($_SERVER['PHP_SELF']) == 'backup.php' ? 'active' : '' ?>">Backup Database</a>
+        <a href="tambah_alat.php" class="<?= basename($_SERVER['PHP_SELF']) == 'tambah_alat.php' ? 'active' : '' ?>">Tambah Alat</a>
+        <a href="tambah_user.php" class="<?= basename($_SERVER['PHP_SELF']) == 'tambah_user.php' ? 'active' : '' ?>">Tambah User</a>
+        <a href="cetak_barcode.php" class="<?= basename($_SERVER['PHP_SELF']) == 'cetak_barcode.php' ? 'active' : '' ?>">Cetak Barcode</a>
+        <a href="restore.php" class="<?= basename($_SERVER['PHP_SELF']) == 'restore.php' ? 'active' : '' ?>">Restore Database</a>
     </div>
     <div class="user-panel">
         <div class="user-name">Login sebagai,<br><b><?= $_SESSION['admin']; ?></b></div>
@@ -127,22 +155,23 @@ if (isset($_POST['simpan'])) {
                     ?>
                 </select>
             </div>
+            
             <div class="form-group">
-                <label>Kode Alat / Barcode</label>
-                <div class="input-with-scan">
-                    <input type="text" name="kode_alat" id="kode_alat_input" placeholder="Scan atau ketik kode (ALT-XXX)" required>
-                    <button type="button" class="btn-scan-mini" onclick="bukaKamera()">📷 Scan</button>
-                </div>
-                <div id="reader"></div>
+                <label>Kode Awalan Alat (Opsional)</label>
+                <input type="text" name="kode_alat" placeholder="Contoh: MIN (Kosongkan untuk otomatis dari nama)">
+                <div class="info-text">*Jika diisi, kode ini jadi awalan unit (misal: MIN-001). Jika dikosongkan, otomatis diambil dari 3 huruf nama alat.</div>
             </div>
+
             <div class="form-group">
                 <label>Nama Alat</label>
-                <input type="text" name="nama_alat" placeholder="Nama lengkap alat" required>
+                <input type="text" name="nama_alat" placeholder="Contoh: mineral" required>
             </div>
+
             <div class="form-group">
-                <label>Stok Awal</label>
+                <label>Stok Awal (Jumlah Unit)</label>
                 <input type="number" name="stok" min="1" value="1" required>
             </div>
+
             <div class="form-group">
                 <label>Kondisi</label>
                 <select name="kondisi" required>
@@ -151,49 +180,12 @@ if (isset($_POST['simpan'])) {
                     <option value="rusak berat">Rusak Berat</option>
                 </select>
             </div>
+
             <button type="submit" name="simpan" class="btn btn-simpan">Simpan Alat</button>
             <a href="alat.php" class="btn btn-batal">Batal</a>
         </form>
     </div>
 </div>
-
-<script>
-    let html5QrCode;
-    let isScanning = false;
-
-    function bukaKamera() {
-        const reader = document.getElementById('reader');
-        
-        if (isScanning) {
-            html5QrCode.stop().then(() => {
-                reader.style.display = 'none';
-                isScanning = false;
-            });
-            return;
-        }
-
-        reader.style.display = 'block';
-        html5QrCode = new Html5Qrcode("reader");
-        isScanning = true;
-
-        html5QrCode.start(
-            { facingMode: "environment" }, 
-            { fps: 10, qrbox: { width: 250, height: 150 } },
-            (decodedText) => {
-                document.getElementById('kode_alat_input').value = decodedText;
-                html5QrCode.stop().then(() => {
-                    reader.style.display = 'none';
-                    isScanning = false;
-                });
-            },
-            (error) => { }
-        ).catch(err => {
-            alert("Gagal buka kamera. Pastikan pakai localhost & izinkan akses kamera.");
-            isScanning = false;
-            reader.style.display = 'none';
-        });
-    }
-</script>
 
 </body>
 </html>
