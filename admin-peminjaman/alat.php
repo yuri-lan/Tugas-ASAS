@@ -36,48 +36,33 @@ if (!isset($_SESSION['admin'])) {
         .main-content { margin-left: 260px; flex: 1; padding: 40px; width: calc(100% - 260px); }
         .page-title { font-family: 'Playfair Display', serif; font-weight: 700; margin-bottom: 25px; color: var(--text-dark); font-size: 28px; }
         
-        /* TABLE UTAMA */
         .table-container { background: var(--white); border-radius: 16px; box-shadow: 0 8px 30px rgba(0,0,0,0.04); overflow: hidden; border: 1px solid #e8f5e9; }
         
-        /* ACCORDION (DETAILS & SUMMARY) */
+        /* ACCORDION */
         details { border-bottom: 1px solid #f1f8e9; transition: all 0.3s; }
         details:last-child { border-bottom: none; }
-        
-        /* Header yang bisa diklik */
-        summary { 
-            display: grid; 
-            grid-template-columns: 1fr 2.5fr 1.5fr 1fr 2fr 40px; /* Grid disesuaikan karena kolom kode lebih pendek */
-            align-items: center; 
-            padding: 18px 20px; 
-            cursor: pointer; 
-            list-style: none; 
-            transition: background 0.2s;
-            font-size: 14px;
-        }
+        summary { display: grid; grid-template-columns: 1fr 2.5fr 1.5fr 1fr 2fr 40px; align-items: center; padding: 18px 20px; cursor: pointer; list-style: none; transition: background 0.2s; font-size: 14px; }
         summary::-webkit-details-marker { display: none; }
         summary:hover { background: #fafdfa; }
-        
-        /* Ikon Panah */
-        .arrow-icon {
-            text-align: center;
-            transition: transform 0.3s ease;
-            color: var(--primary);
-            font-size: 18px;
-        }
+        .arrow-icon { text-align: center; transition: transform 0.3s ease; color: var(--primary); font-size: 18px; }
         details[open] .arrow-icon { transform: rotate(180deg); }
         
-        /* Isi Detail (Tabel Unit) */
+        /* ISI DETAIL */
         .detail-content { background: #f8fbf8; padding: 20px 40px; border-top: 1px dashed #c8e6c9; }
         .detail-table { width: 100%; border-collapse: collapse; background: var(--white); border-radius: 8px; overflow: hidden; box-shadow: 0 2px 10px rgba(0,0,0,0.02); border: 1px solid #e8f5e9; }
         .detail-table th { background: #e8f5e9; padding: 12px 15px; font-size: 12px; text-transform: uppercase; color: #558b2f; text-align: left; }
         .detail-table td { padding: 12px 15px; font-size: 13px; border-bottom: 1px solid #f1f8e9; color: #455a64; font-weight: 500; }
         .detail-table tr:last-child td { border-bottom: none; }
 
-        /* BADGE STATUS */
+        /* BADGE */
         .badge { padding: 6px 12px; border-radius: 20px; font-size: 12px; font-weight: 600; display: inline-block; }
         .badge-tersedia { background: #e8f5e9; color: #388e3c; }
         .badge-dipinjam { background: #fff3e0; color: #f57c00; }
         .badge-rusak { background: #ffebee; color: #d32f2f; }
+        
+        /* TOMBOL EDIT UNIT */
+        .btn-edit-unit { background: #fff3e0; color: #f57c00; border: 1px solid #ffe0b2; padding: 6px 12px; border-radius: 6px; text-decoration: none; font-size: 12px; font-weight: 600; transition: 0.2s; display: inline-block; }
+        .btn-edit-unit:hover { background: #ffe0b2; }
 
         .empty-state { padding: 40px; text-align: center; color: var(--text-light); font-style: italic; }
     </style>
@@ -104,25 +89,28 @@ if (!isset($_SESSION['admin'])) {
 <div class="main-content">
     <h2 class="page-title">Data Inventaris Alat</h2>
     
+    <?php if (isset($_GET['msg']) && $_GET['msg'] == 'edit_sukses'): ?>
+        <div style="background: #e8f5e9; color: #388e3c; padding: 15px; border-radius: 8px; margin-bottom: 20px; font-weight: 600;">Kondisi unit fisik berhasil diperbarui!</div>
+    <?php endif; ?>
+
     <div class="table-container">
-        <!-- Header Tabel Ringkasan (Custom Grid) -->
+        <!-- Header Tabel Ringkasan -->
         <div style="display: grid; grid-template-columns: 1fr 2.5fr 1.5fr 1fr 2fr 40px; padding: 18px 20px; background: #f1f8e9; font-weight: 600; font-size: 13px; color: #558b2f; text-transform: uppercase; letter-spacing: 0.5px;">
-            <div>Awalan Barcode</div>
+            <div>Awalan</div>
             <div>Nama Alat</div>
             <div>Kategori</div>
-            <div>Kondisi</div>
-            <div>Status Keseluruhan</div>
+            <div>Kondisi Default</div>
+            <div>Status</div>
             <div style="text-align: center;">Detail</div>
         </div>
 
         <?php
-        // Query ngambil ringkasan per jenis alat
         $query = "SELECT a.id_alat, a.nama_alat, a.kondisi, k.nama_kategori,
                          COUNT(u.id_unit) AS total_unit,
                          SUM(CASE WHEN u.status = 'tersedia' THEN 1 ELSE 0 END) AS tersedia,
                          SUM(CASE WHEN u.status = 'dipinjam' THEN 1 ELSE 0 END) AS dipinjam,
                          SUM(CASE WHEN u.status = 'rusak' THEN 1 ELSE 0 END) AS rusak,
-                         MIN(u.barcode) AS barcode_awal -- Ambil barcode paling kecil buat dapet prefix (misal CRM-01)
+                         MIN(u.barcode) AS barcode_awal
                   FROM alat a
                   JOIN kategori k ON a.id_kategori = k.id_kategori
                   LEFT JOIN unit_alat u ON a.id_alat = u.id_alat
@@ -133,20 +121,16 @@ if (!isset($_SESSION['admin'])) {
 
         if (mysqli_num_rows($result) > 0) {
             while ($row = mysqli_fetch_assoc($result)) {
-                
-                // Ambil 3 huruf pertama dari barcode (Misal: CRM-01 jadi CRM)
                 $barcode_awal = $row['barcode_awal'];
                 $prefix = $barcode_awal ? strtoupper(substr($barcode_awal, 0, 3)) : '???';
                 
-                // Teks Status
                 $status_text = $row['tersedia'] . " Tersedia";
                 if ($row['dipinjam'] > 0) $status_text .= ", " . $row['dipinjam'] . " Dipinjam";
                 if ($row['rusak'] > 0) $status_text .= ", " . $row['rusak'] . " Rusak";
 
                 echo "<details>";
                 echo "<summary>";
-                // Nampilin Prefix (CRM, LPT, dll)
-                echo "<div><code style='background:#e8f5e9; padding:4px 8px; border-radius:4px; font-family:monospace; font-weight:bold; color:#2f4f4f; font-size:14px;'>" . $prefix . "</code></div>";
+                echo "<div><code style='background:#e8f5e9; padding:4px 8px; border-radius:4px; font-family:monospace; font-weight:bold; color:#2f4f4f;'>" . $prefix . "</code></div>";
                 echo "<div style='font-weight: 600; color: var(--text-dark);'>" . $row['nama_alat'] . "</div>";
                 echo "<div>" . $row['nama_kategori'] . "</div>";
                 echo "<div>" . ucfirst($row['kondisi']) . "</div>";
@@ -154,14 +138,14 @@ if (!isset($_SESSION['admin'])) {
                 echo "<div class='arrow-icon'>▼</div>";
                 echo "</summary>";
 
-                // Isi Detail (Tabel Unit Fisik)
+                // Isi Detail (Tabel Unit)
                 echo "<div class='detail-content'>";
                 echo "<table class='detail-table'>";
-                echo "<thead><tr><th>Barcode Unit</th><th>Status Spesifik</th></tr></thead>";
+                echo "<thead><tr><th>Barcode Unit</th><th>Status</th><th>Kondisi Spesifik</th><th style='text-align:center;'>Aksi</th></tr></thead>";
                 echo "<tbody>";
                 
                 $id_alat = $row['id_alat'];
-                $query_unit = "SELECT barcode, status FROM unit_alat WHERE id_alat = $id_alat ORDER BY barcode ASC";
+                $query_unit = "SELECT id_unit, barcode, status, kondisi FROM unit_alat WHERE id_alat = $id_alat ORDER BY barcode ASC";
                 $res_unit = mysqli_query($koneksi, $query_unit);
                 
                 if (mysqli_num_rows($res_unit) > 0) {
@@ -170,10 +154,13 @@ if (!isset($_SESSION['admin'])) {
                         echo "<tr>";
                         echo "<td><code style='color:#2f4f4f; font-weight:bold;'>" . $unit['barcode'] . "</code></td>";
                         echo "<td><span class='badge badge-{$status_unit}'>" . ucfirst($status_unit) . "</span></td>";
+                        echo "<td>" . ucfirst($unit['kondisi']) . "</td>";
+                        // TOMBOL EDIT PER UNIT
+                        echo "<td style='text-align:center;'><a href='edit_unit.php?id=" . $unit['id_unit'] . "' class='btn-edit-unit'>Edit</a></td>";
                         echo "</tr>";
                     }
                 } else {
-                    echo "<tr><td colspan='2' style='text-align:center; font-style:italic;'>Belum ada unit fisik yang didaftarkan.</td></tr>";
+                    echo "<tr><td colspan='4' style='text-align:center; font-style:italic;'>Belum ada unit fisik.</td></tr>";
                 }
                 
                 echo "</tbody></table>";

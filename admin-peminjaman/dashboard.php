@@ -14,6 +14,8 @@ if (!isset($_SESSION['admin'])) {
     <meta charset="UTF-8">
     <title>Dashboard Admin - Peminjaman Alat</title>
     <link href="https://fonts.googleapis.com/css2?family=Lora:wght@400;500;600&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+    <!-- Library SweetAlert2 -->
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <style>
         :root {
             --bg-color: #f4f9f4;
@@ -28,95 +30,27 @@ if (!isset($_SESSION['admin'])) {
         * { box-sizing: border-box; margin: 0; padding: 0; }
         body { font-family: 'Lora', serif; background: var(--bg-color); color: var(--text-dark); display: flex; min-height: 100vh; }
 
-        /* ================= SIDEBAR ================= */
-        .sidebar {
-            width: 260px;
-            background: var(--sidebar-bg);
-            border-right: 2px solid #e8f5e9;
-            display: flex;
-            flex-direction: column;
-            position: fixed;
-            height: 100vh;
-            box-shadow: 4px 0 20px rgba(0,0,0,0.02);
-            z-index: 100;
-        }
-
-        .sidebar .brand {
-            padding: 35px 20px;
-            font-family: 'Playfair Display', serif;
-            font-weight: 700;
-            font-size: 24px; 
-            color: var(--primary);
-            text-align: center;
-            border-bottom: 1px solid #f1f8e9;
-            letter-spacing: 0.5px;
-            line-height: 1.3;
-            white-space: normal;
-        }
-
-        .sidebar .menu {
-            flex: 1;
-            padding: 20px 15px;
-            display: flex;
-            flex-direction: column;
-            gap: 10px;
-        }
-
-        .sidebar .menu a {
-            display: block;
-            padding: 12px 20px;
-            text-decoration: none;
-            color: var(--text-light);
-            font-size: 14px;
-            font-weight: 500;
-            border-radius: 10px;
-            transition: all 0.3s ease;
-            white-space: nowrap;
-            font-family: 'Lora', serif;
-        }
-
+        /* SIDEBAR */
+        .sidebar { width: 260px; background: var(--sidebar-bg); border-right: 2px solid #e8f5e9; display: flex; flex-direction: column; position: fixed; height: 100vh; box-shadow: 4px 0 20px rgba(0,0,0,0.02); z-index: 100; }
+        .sidebar .brand { padding: 35px 20px; font-family: 'Playfair Display', serif; font-weight: 700; font-size: 24px; color: var(--primary); text-align: center; border-bottom: 1px solid #f1f8e9; letter-spacing: 0.5px; line-height: 1.3; white-space: normal; }
+        .sidebar .menu { flex: 1; padding: 20px 15px; display: flex; flex-direction: column; gap: 10px; }
+        .sidebar .menu a { display: block; padding: 12px 20px; text-decoration: none; color: var(--text-light); font-size: 14px; font-weight: 500; border-radius: 10px; transition: all 0.3s ease; white-space: nowrap; font-family: 'Lora', serif; }
         .sidebar .menu a:hover { background: #f1f8e9; color: var(--text-dark); }
         .sidebar .menu a.active { background: var(--primary); color: white; box-shadow: 0 4px 10px rgba(129, 199, 132, 0.3); }
-
-        .sidebar .user-panel {
-            padding: 25px;
-            border-top: 1px solid #f1f8e9;
-            display: flex;
-            flex-direction: column;
-            gap: 15px;
-        }
-
+        .sidebar .user-panel { padding: 25px; border-top: 1px solid #f1f8e9; display: flex; flex-direction: column; gap: 15px; }
         .sidebar .user-panel .user-name { font-size: 13px; color: var(--text-light); line-height: 1.4; }
         .sidebar .user-panel .user-name b { color: var(--text-dark); display: block; font-size: 16px; font-weight: 600; }
-
-        .sidebar .user-panel a.logout {
-            color: #ef9a9a;
-            text-decoration: none;
-            font-weight: 600;
-            font-size: 14px;
-            padding: 10px;
-            text-align: center;
-            border-radius: 8px;
-            transition: all 0.3s;
-            border: 1px solid transparent;
-            background: #fff5f5;
-        }
+        .sidebar .user-panel a.logout { color: #ef9a9a; text-decoration: none; font-weight: 600; font-size: 14px; padding: 10px; text-align: center; border-radius: 8px; transition: all 0.3s; border: 1px solid transparent; background: #fff5f5; }
         .sidebar .user-panel a.logout:hover { background: #ffebee; border-color: #ffcdd2; color: #d32f2f; }
 
-        /* ================= MAIN CONTENT ================= */
-        .main-content {
-            margin-left: 260px;
-            flex: 1;
-            padding: 40px;
-            width: calc(100% - 260px);
-        }
-
+        /* MAIN CONTENT */
+        .main-content { margin-left: 260px; flex: 1; padding: 40px; width: calc(100% - 260px); }
         .page-title { font-family: 'Playfair Display', serif; font-weight: 700; margin-bottom: 25px; color: var(--text-dark); font-size: 28px; }
         
         .table-container { background: var(--white); border-radius: 16px; box-shadow: 0 8px 30px rgba(0,0,0,0.04); overflow: hidden; border: 1px solid #e8f5e9; }
         table { width: 100%; border-collapse: collapse; text-align: left; }
         thead { background: #f1f8e9; }
-        th { padding: 18px 20px; font-weight: 600; font-size: 14px; color: #558b2f; text-transform: uppercase; letter-spacing: 0.5px; }
+        th { padding: 18px 20px; font-weight: 600; font-size: 13px; color: #558b2f; text-transform: uppercase; letter-spacing: 0.5px; }
         td { padding: 16px 20px; font-size: 14px; border-bottom: 1px solid #f1f8e9; color: #455a64; font-weight: 500; }
         tr:last-child td { border-bottom: none; }
         tr:hover td { background: #fafdfa; }
@@ -127,12 +61,12 @@ if (!isset($_SESSION['admin'])) {
         .badge-ditolak { background: #ffebee; color: #d32f2f; }
         .badge-dikembalikan { background: #e3f2fd; color: #1976d2; }
 
-        .btn { padding: 8px 12px; border-radius: 6px; text-decoration: none; font-size: 13px; font-weight: 600; color: white; margin-right: 5px; transition: 0.2s; display: inline-block; font-family: 'Lora', serif; }
+        .btn { padding: 8px 12px; border-radius: 6px; text-decoration: none; font-size: 12px; font-weight: 600; color: white; margin-right: 5px; transition: 0.2s; display: inline-block; font-family: 'Lora', serif; border: none; cursor: pointer;}
         .btn-setujui { background: #66bb6a; }
         .btn-setujui:hover { background: #4caf50; }
         .btn-tolak { background: #ef5350; }
         .btn-tolak:hover { background: #e53935; }
-
+        
         .toast { position: fixed; top: 20px; right: 20px; padding: 15px 25px; border-radius: 8px; color: white; font-size: 14px; font-weight: 600; box-shadow: 0 4px 12px rgba(0,0,0,0.15); z-index: 9999; animation: slideIn 0.3s ease-out; }
         .toast-success { background: #66bb6a; }
         .toast-error { background: #ef5350; }
@@ -142,28 +76,23 @@ if (!isset($_SESSION['admin'])) {
 </head>
 <body>
 
-<!-- SIDEBAR -->
 <div class="sidebar">
     <div class="brand">Sistem<br>Peminjaman</div>
     <div class="menu">
-        <a href="dashboard.php" class="active">Daftar Peminjaman</a>
-        <a href="alat.php">Data Alat</a>
-        <a href="user.php">Data User</a>
-        <a href="peminjaman.php">Pinjam Alat (Scan)</a>
-        <a href="tambah_alat.php">Tambah Alat</a>
-        <a href="tambah_user.php">Tambah User</a>
-        <a href="cetak_barcode.php">Cetak Barcode</a>
+        <a href="dashboard.php" class="<?= basename($_SERVER['PHP_SELF']) == 'dashboard.php' ? 'active' : '' ?>">Daftar Peminjaman</a>
+        <a href="alat.php" class="<?= basename($_SERVER['PHP_SELF']) == 'alat.php' ? 'active' : '' ?>">Data Alat</a>
+        <a href="user.php" class="<?= basename($_SERVER['PHP_SELF']) == 'user.php' ? 'active' : '' ?>">Data User</a>
+        <a href="peminjaman.php" class="<?= basename($_SERVER['PHP_SELF']) == 'peminjaman.php' ? 'active' : '' ?>">Pinjam Alat (Scan)</a>
+        <a href="tambah_alat.php" class="<?= basename($_SERVER['PHP_SELF']) == 'tambah_alat.php' ? 'active' : '' ?>">Tambah Alat</a>
+        <a href="tambah_user.php" class="<?= basename($_SERVER['PHP_SELF']) == 'tambah_user.php' ? 'active' : '' ?>">Tambah User</a>
+        <a href="cetak_barcode.php" class="<?= basename($_SERVER['PHP_SELF']) == 'cetak_barcode.php' ? 'active' : '' ?>">Cetak Barcode</a>
     </div>
     <div class="user-panel">
-        <div class="user-name">
-            Login sebagai,<br>
-            <b><?= $_SESSION['admin']; ?></b>
-        </div>
+        <div class="user-name">Login sebagai,<br><b><?= $_SESSION['admin']; ?></b></div>
         <a href="logout.php" class="logout">Logout</a>
     </div>
 </div>
 
-<!-- MAIN CONTENT -->
 <div class="main-content">
     
     <!-- Notifikasi -->
@@ -213,8 +142,9 @@ if (!isset($_SESSION['admin'])) {
                         
                         echo "<td>";
                         if ($status == 'menunggu') {
-                            echo "<a href='proses_admin.php?aksi=setujui&id=" . $row['id_peminjaman'] . "' class='btn btn-setujui' onclick='return confirm(\"Yakin ingin menyetujui peminjaman ini?\")'>Setujui</a>";
-                            echo "<a href='proses_admin.php?aksi=tolak&id=" . $row['id_peminjaman'] . "' class='btn btn-tolak' onclick='return confirm(\"Yakin ingin menolak peminjaman ini?\")'>Tolak</a>";
+                            // HAPUS onclick bawaan, ganti jadi manggil fungsi JS konfirmasiAksi
+                            echo "<button onclick=\"konfirmasiAksi('setujui', " . $row['id_peminjaman'] . ")\" class='btn btn-setujui'>Setujui</button>";
+                            echo "<button onclick=\"konfirmasiAksi('tolak', " . $row['id_peminjaman'] . ")\" class='btn btn-tolak'>Tolak</button>";
                         } else {
                             echo "<span style='color:#b0bec5; font-size:12px;'>Selesai</span>";
                         }
@@ -230,6 +160,45 @@ if (!isset($_SESSION['admin'])) {
         </table>
     </div>
 </div>
+
+<!-- SCRIPT SWEETALERT -->
+<script>
+    function konfirmasiAksi(aksi, id_peminjaman) {
+        let judul = aksi === 'setujui' ? 'Setujui Peminjaman?' : 'Tolak Peminjaman?';
+        let teks = aksi === 'setujui' ? 'Stok alat akan otomatis berkurang.' : 'Peminjaman ini akan dibatalkan.';
+        let warnaTombol = aksi === 'setujui' ? '#81c784' : '#ef5350';
+        
+        Swal.fire({
+            title: judul,
+            text: teks,
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: warnaTombol,
+            cancelButtonColor: '#6b8e8e',
+            confirmButtonText: 'Ya, Lanjutkan!',
+            cancelButtonText: 'Batal',
+            customClass: {
+                popup: 'sweetalert-custom'
+            }
+        }).then((result) => {
+            if (result.isConfirmed) {
+                // Kalau klik Ya, lempar ke proses_admin.php
+                window.location.href = 'proses_admin.php?aksi=' + aksi + '&id=' + id_peminjaman;
+            }
+        });
+    }
+</script>
+
+<!-- Tambahan CSS buat bikin popup agak melengkung & fontnya nyesuain -->
+<style>
+    .sweetalert-custom {
+        font-family: 'Lora', serif !important;
+        border-radius: 16px !important;
+    }
+    .swal2-title {
+        font-family: 'Playfair Display', serif !important;
+    }
+</style>
 
 </body>
 </html>

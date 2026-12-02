@@ -2,7 +2,6 @@
 session_start();
 include 'koneksi.php';
 
-// Proteksi kalau belum login
 if (!isset($_SESSION['admin'])) {
     header("Location: login.php");
     exit;
